@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tahfidz Tracking — Pesantren Darul Ilmi</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body { margin: 0; padding: 0; }
+    #root { min-height: 100vh; }
+
+    /* ── Mobile bottom nav bar ───────────────────────────── */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(135deg, var(--dark, #064e3b), var(--primary, #059669));
+      z-index: 200;
+      padding: 0;
+      box-shadow: 0 -2px 16px rgba(0,0,0,0.18);
+    }
+    .bottom-nav-inner {
+      display: flex;
+      align-items: stretch;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .bottom-nav-inner::-webkit-scrollbar { display: none; }
+    .bottom-nav-btn {
+      flex: 1;
+      min-width: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 4px 10px;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.65);
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+      gap: 2px;
+    }
+    .bottom-nav-btn.active {
+      color: #fff;
+      background: rgba(255,255,255,0.18);
+    }
+    .bottom-nav-btn .nav-icon { font-size: 20px; line-height: 1; }
+    .bottom-nav-btn .nav-label { font-size: 9px; font-weight: 700; white-space: nowrap; }
+
+    /* ── Mobile topbar ───────────────────────────────────── */
+    .mobile-topbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--dark, #064e3b), var(--primary, #059669));
+      color: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 150;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .mobile-topbar .brand { font-weight: 900; font-size: 14px; }
+    .mobile-topbar .subtitle { font-size: 10px; opacity: 0.75; margin-top: 1px; }
+    .mobile-topbar .logo-circle {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: rgba(255,255,255,0.2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; overflow: hidden; flex-shrink: 0;
+    }
+
+    /* ── Responsive breakpoints ──────────────────────────── */
+    @media (max-width: 768px) {
+      .desktop-sidebar { display: none !important; }
+      .desktop-topbar  { display: none !important; }
+      .bottom-nav      { display: block; }
+      .mobile-topbar   { display: flex; }
+      .main-content    { padding-bottom: 72px !important; }
+      /* Tighten page padding on mobile */
+      .page-content    { padding: 14px !important; }
+      /* Make grids single column on small screens */
+      .grid-2col { grid-template-columns: 1fr !important; }
+      .grid-6col { grid-template-columns: repeat(3, 1fr) !important; }
+    }
+    @media (max-width: 480px) {
+      .grid-6col { grid-template-columns: repeat(2, 1fr) !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+// ============================================================
+// CONSTANTS & DATA
+// ============================================================
+const SURAH_LIST = [
+  { no: 1, name: "Al-Fatihah", juz: 1, ayat: 7 },
+  { no: 2, name: "Al-Baqarah", juz: 1, ayat: 286 },
+  { no: 3, name: "Ali 'Imran", juz: 3, ayat: 200 },
+  { no: 4, name: "An-Nisa'", juz: 4, ayat: 176 },
+  { no: 5, name: "Al-Ma'idah", juz: 6, ayat: 120 },
+  { no: 6, name: "Al-An'am", juz: 7, ayat: 165 },
+  { no: 7, name: "Al-A'raf", juz: 8, ayat: 206 },
+  { no: 8, name: "Al-Anfal", juz: 9, ayat: 75 },
+  { no: 9, name: "At-Tawbah", juz: 10, ayat: 129 },
+  { no: 10, name: "Yunus", juz: 11, ayat: 109 },
+  { no: 11, name: "Hud", juz: 11, ayat: 123 },
+  { no: 12, name: "Yusuf", juz: 12, ayat: 111 },
+  { no: 13, name: "Ar-Ra'd", juz: 13, ayat: 43 },
+  { no: 14, name: "Ibrahim", juz: 13, ayat: 52 },
+  { no: 15, name: "Al-Hijr", juz: 14, ayat: 99 },
+  { no: 16, name: "An-Nahl", juz: 14, ayat: 128 },
+  { no: 17, name: "Al-Isra'", juz: 15, ayat: 111 },
+  { no: 18, name: "Al-Kahf", juz: 15, ayat: 110 },
+  { no: 19, name: "Maryam", juz: 16, ayat: 98 },
+  { no: 20, name: "Ta-Ha", juz: 16, ayat: 135 },
+  { no: 21, name: "Al-Anbiya'", juz: 17, ayat: 112 },
+  { no: 22, name: "Al-Hajj", juz: 17, ayat: 78 },
+  { no: 23, name: "Al-Mu'minun", juz: 18, ayat: 118 },
+  { no: 24, name: "An-Nur", juz: 18, ayat: 64 },
+  { no: 25, name: "Al-Furqan", juz: 18, ayat: 77 },
+  { no: 26, name: "Asy-Syu'ara'", juz: 19, ayat: 227 },
+  { no: 27, name: "An-Naml", juz: 19, ayat: 93 },
+  { no: 28, name: "Al-Qasas", juz: 20, ayat: 88 },
+  { no: 29, name: "Al-'Ankabut", juz: 20, ayat: 69 },
+  { no: 30, name: "Ar-Rum", juz: 21, ayat: 60 },
+  { no: 31, name: "Luqman", juz: 21, ayat: 34 },
+  { no: 32, name: "As-Sajdah", juz: 21, ayat: 30 },
+  { no: 33, name: "Al-Ahzab", juz: 21, ayat: 73 },
+  { no: 34, name: "Saba'", juz: 22, ayat: 54 },
+  { no: 35, name: "Fatir", juz: 22, ayat: 45 },
+  { no: 36, name: "Ya-Sin", juz: 22, ayat: 83 },
+  { no: 37, name: "As-Saffat", juz: 23, ayat: 182 },
+  { no: 38, name: "Sad", juz: 23, ayat: 88 },
+  { no: 39, name: "Az-Zumar", juz: 23, ayat: 75 },
+  { no: 40, name: "Gafir", juz: 24, ayat: 85 },
+  { no: 41, name: "Fussilat", juz: 24, ayat: 54 },
+  { no: 42, name: "Asy-Syura", juz: 25, ayat: 53 },
+  { no: 43, name: "Az-Zukhruf", juz: 25, ayat: 89 },
+  { no: 44, name: "Ad-Dukhan", juz: 25, ayat: 59 },
+  { no: 45, name: "Al-Jasiyah", juz: 25, ayat: 37 },
+  { no: 46, name: "Al-Ahqaf", juz: 26, ayat: 35 },
+  { no: 47, name: "Muhammad", juz: 26, ayat: 38 },
+  { no: 48, name: "Al-Fath", juz: 26, ayat: 29 },
+  { no: 49, name: "Al-Hujurat", juz: 26, ayat: 18 },
+  { no: 50, name: "Qaf", juz: 26, ayat: 45 },
+  { no: 51, name: "Az-Zariyat", juz: 26, ayat: 60 },
+  { no: 52, name: "At-Tur", juz: 27, ayat: 49 },
+  { no: 53, name: "An-Najm", juz: 27, ayat: 62 },
+  { no: 54, name: "Al-Qamar", juz: 27, ayat: 55 },
+  { no: 55, name: "Ar-Rahman", juz: 27, ayat: 78 },
+  { no: 56, name: "Al-Waqi'ah", juz: 27, ayat: 96 },
+  { no: 57, name: "Al-Hadid", juz: 27, ayat: 29 },
+  { no: 58, name: "Al-Mujadilah", juz: 28, ayat: 22 },
+  { no: 59, name: "Al-Hasyr", juz: 28, ayat: 24 },
+  { no: 60, name: "Al-Mumtahanah", juz: 28, ayat: 13 },
+  { no: 61, name: "As-Saff", juz: 28, ayat: 14 },
+  { no: 62, name: "Al-Jumu'ah", juz: 28, ayat: 11 },
+  { no: 63, name: "Al-Munafiqun", juz: 28, ayat: 11 },
+  { no: 64, name: "At-Tagabun", juz: 28, ayat: 18 },
+  { no: 65, name: "At-Talaq", juz: 28, ayat: 12 },
+  { no: 66, name: "At-Tahrim", juz: 28, ayat: 12 },
+  { no: 67, name: "Al-Mulk", juz: 29, ayat: 30 },
+  { no: 68, name: "Al-Qalam", juz: 29, ayat: 52 },
+  { no: 69, name: "Al-Haqqah", juz: 29, ayat: 52 },
+  { no: 70, name: "Al-Ma'arij", juz: 29, ayat: 44 },
+  { no: 71, name: "Nuh", juz: 29, ayat: 28 },
+  { no: 72, name: "Al-Jinn", juz: 29, ayat: 28 },
+  { no: 73, name: "Al-Muzzammil", juz: 29, ayat: 20 },
+  { no: 74, name: "Al-Muddassir", juz: 29, ayat: 56 },
+  { no: 75, name: "Al-Qiyamah", juz: 29, ayat: 40 },
+  { no: 76, name: "Al-Insan", juz: 29, ayat: 31 },
+  { no: 77, name: "Al-Mursalat", juz: 29, ayat: 50 },
+  { no: 78, name: "An-Naba'", juz: 30, ayat: 40 },
+  { no: 79, name: "An-Nazi'at", juz: 30, ayat: 46 },
+  { no: 80, name: "Abasa", juz: 30, ayat: 42 },
+  { no: 81, name: "At-Takwir", juz: 30, ayat: 29 },
+  { no: 82, name: "Al-Infitar", juz: 30, ayat: 19 },
+  { no: 83, name: "Al-Mutaffifin", juz: 30, ayat: 36 },
+  { no: 84, name: "Al-Insyiqaq", juz: 30, ayat: 25 },
+  { no: 85, name: "Al-Buruj", juz: 30, ayat: 22 },
+  { no: 86, name: "At-Tariq", juz: 30, ayat: 17 },
+  { no: 87, name: "Al-A'la", juz: 30, ayat: 19 },
+  { no: 88, name: "Al-Gasyiyah", juz: 30, ayat: 26 },
+  { no: 89, name: "Al-Fajr", juz: 30, ayat: 30 },
+  { no: 90, name: "Al-Balad", juz: 30, ayat: 20 },
+  { no: 91, name: "Asy-Syams", juz: 30, ayat: 15 },
+  { no: 92, name: "Al-Lail", juz: 30, ayat: 21 },
+  { no: 93, name: "Ad-Duha", juz: 30, ayat: 11 },
+  { no: 94, name: "Al-Insyirah", juz: 30, ayat: 8 },
+  { no: 95, name: "At-Tin", juz: 30, ayat: 8 },
+  { no: 96, name: "Al-'Alaq", juz: 30, ayat: 19 },
+  { no: 97, name: "Al-Qadr", juz: 30, ayat: 5 },
+  { no: 98, name: "Al-Bayyinah", juz: 30, ayat: 8 },
+  { no: 99, name: "Az-Zalzalah", juz: 30, ayat: 8 },
+  { no: 100, name: "Al-'Adiyat", juz: 30, ayat: 11 },
+  { no: 101, name: "Al-Qari'ah", juz: 30, ayat: 11 },
+  { no: 102, name: "At-Takasur", juz: 30, ayat: 8 },
+  { no: 103, name: "Al-'Asr", juz: 30, ayat: 3 },
+  { no: 104, name: "Al-Humazah", juz: 30, ayat: 9 },
+  { no: 105, name: "Al-Fil", juz: 30, ayat: 5 },
+  { no: 106, name: "Quraisy", juz: 30, ayat: 4 },
+  { no: 107, name: "Al-Ma'un", juz: 30, ayat: 7 },
+  { no: 108, name: "Al-Kausar", juz: 30, ayat: 3 },
+  { no: 109, name: "Al-Kafirun", juz: 30, ayat: 6 },
+  { no: 110, name: "An-Nasr", juz: 30, ayat: 3 },
+  { no: 111, name: "Al-Masad", juz: 30, ayat: 5 },
+  { no: 112, name: "Al-Ikhlas", juz: 30, ayat: 4 },
+  { no: 113, name: "Al-Falaq", juz: 30, ayat: 5 },
+  { no: 114, name: "An-Nas", juz: 30, ayat: 6 },
+];
+
+const THEME_PRESETS = [
+  { name:"Zamrud Islami", primary:"#059669", secondary:"#0d9488", accent:"#f59e0b", bg:"#f0fdf4", dark:"#064e3b" },
+  { name:"Langit Biru",   primary:"#2563eb", secondary:"#7c3aed", accent:"#f97316", bg:"#eff6ff", dark:"#1e3a8a" },
+  { name:"Merah Saga",    primary:"#dc2626", secondary:"#db2777", accent:"#fbbf24", bg:"#fff1f2", dark:"#7f1d1d" },
+  { name:"Ungu Ilahi",    primary:"#7c3aed", secondary:"#a21caf", accent:"#10b981", bg:"#f5f3ff", dark:"#4c1d95" },
+  { name:"Emas Pesantren",primary:"#d97706", secondary:"#b45309", accent:"#0891b2", bg:"#fffbeb", dark:"#78350f" },
+  { name:"Malam Gelap",   primary:"#6366f1", secondary:"#8b5cf6", accent:"#34d399", bg:"#0f172a", dark:"#1e1b4b" },
+];
+
+function seededRng(seed) {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+
+const TEACHERS = (() => {
+  const rng = seededRng(42);
+  const names = ["Ahmad Fauzi","Muhammad Ridwan","Abdullah Hakim","Ibrahim Sholeh","Umar Farouq"];
+  const pesantren = ["Pesantren Gontor","Pesantren Lirboyo","Pesantren Al-Amin Madura","Pesantren Sidogiri","Pesantren Tebu Ireng"];
+  const wa = ["0812","0813","0857","0858","0877"];
+  return names.map((name,i) => ({ id:i+1, name, gender:"Laki-laki", wa:wa[i]+Math.floor(rng()*90000000+10000000), alumnus:pesantren[i], halaqah:`Halaqah ${String.fromCharCode(65+i)}` }));
+})();
+
+const STUDENTS = (() => {
+  const rng = seededRng(99);
+  const mF=["Ahmad","Muhammad","Abdullah","Ibrahim","Umar","Ali","Hasan","Husain","Yusuf","Idris","Nuh","Saleh","Dawud","Sulaiman","Musa","Isa","Zakariya","Yahya","Ilyas","Khidir"];
+  const fF=["Fatimah","Aisyah","Khadijah","Maryam","Zainab","Hafsah","Ummu Kulsum","Ruqayyah","Siti","Nur","Rahma","Halimah","Asiyah","Bilqis","Shafiyah","Juwairiyah","Umaimah","Hindun","Lubaba","Raihanah"];
+  const last=["Pratama","Putra","Santoso","Wijaya","Raharjo","Kusuma","Setiawan","Firmansyah","Hidayat","Nugroho","Saputra","Kurniawan","Hakim","Sholeh","Ramadhan","Anwar","Firdaus","Mubarok","Zuhri","Hasyim","Abadi","Utama","Perdana","Maulana","Islami"];
+  const classes=[7,8,9,10,11,12];
+  return Array.from({length:50},(_,i)=>{
+    const gender=rng()>0.5?"Laki-laki":"Perempuan";
+    const fn=gender==="Laki-laki"?mF[Math.floor(rng()*mF.length)]:fF[Math.floor(rng()*fF.length)];
+    const ln=last[Math.floor(rng()*last.length)];
+    const cls=classes[Math.floor(rng()*classes.length)];
+    const tIdx=Math.floor(rng()*TEACHERS.length);
+    const pf=["Bapak","Haji","H.","Ustadz"];
+    return { id:i+1, name:`${fn} ${ln}`, gender, class:cls, halaqah:TEACHERS[tIdx].halaqah, nisn:String(3000000000+i*17+Math.floor(rng()*1000)), teacherId:TEACHERS[tIdx].id, parentName:`${pf[Math.floor(rng()*pf.length)]} ${last[Math.floor(rng()*last.length)]}`, parentWa:"0812"+Math.floor(rng()*90000000+10000000), targetJuz:Math.floor(rng()*25)+1 };
+  });
+})();
+
+const DEPOSITS = (() => {
+  const rng=seededRng(777), logs=[];
+  const today=new Date(), oneYearAgo=new Date(today);
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear()-1);
+  const types=["sabaq","sabqi","manzil"], attendance=["Hadir","Izin","Terlambat","Alpha","Sakit"], aw=[0.7,0.08,0.08,0.05,0.09];
+  let id=1;
+  STUDENTS.forEach(student=>{
+    const allDays=[];
+    for(let d=0;d<365;d++){const dt=new Date(oneYearAgo);dt.setDate(dt.getDate()+d);if(dt<=today&&dt.getDay()!==5)allDays.push(dt);}
+    const shuffled=allDays.sort(()=>rng()-0.5).slice(0,Math.min(Math.floor(rng()*180+60),allDays.length));
+    let jp=Math.floor(rng()*student.targetJuz);
+    shuffled.sort((a,b)=>a-b).forEach(date=>{
+      const type=types[Math.floor(rng()*3)], juz=Math.max(1,Math.min(30,jp+1));
+      const sij=SURAH_LIST.filter(s=>s.juz===juz), surah=sij[Math.floor(rng()*sij.length)]||SURAH_LIST[0];
+      const sA=Math.floor(rng()*Math.max(1,surah.ayat-5))+1, eA=Math.min(surah.ayat,sA+Math.floor(rng()*10)+1);
+      const lines=Math.floor(rng()*12)+3, mistakes=Math.floor(rng()*6), score=Math.max(70,100-mistakes*5);
+      let att="Hadir";const r=rng();let cum=0;for(let i=0;i<aw.length;i++){cum+=aw[i];if(r<cum){att=attendance[i];break;}}
+      if(type==="sabaq"&&rng()>0.7)jp=Math.min(student.targetJuz,jp+0.05);
+      logs.push({id:id++,studentId:student.id,date:date.toISOString().split("T")[0],type,juz,surahName:surah.name,startAyat:sA,endAyat:eA,lines,notes:rng()>0.8?["Lancar","Perlu perbaikan tajwid","Bagus sekali","Hafalannya kuat"][Math.floor(rng()*4)]:"",attendance:att,score,mistakes});
+    });
+  });
+  return logs;
+})();
+
+// ── juz display helper: always whole numbers ──────────────────────────────
+// tP = total pages; tJ = floor(tP/20) = whole juz; rP = remaining pages (0-19)
+function juzLabel(tJ, rP) {
+  if (tJ === 0 && rP === 0) return "0 Juz";
+  if (rP === 0) return `${tJ} Juz`;
+  if (tJ === 0) return `${rP} Hal`;
+  return `${tJ} Juz + ${rP} Hal`;
+}
+
+function applyTheme(t){const r=document.documentElement;r.style.setProperty("--primary",t.primary);r.style.setProperty("--secondary",t.secondary);r.style.setProperty("--accent",t.accent);r.style.setProperty("--bg",t.bg);r.style.setProperty("--dark",t.dark);}
+
+// ============================================================
+// CUSTOM CONFIRM DIALOG
+// ============================================================
+function ConfirmDialog({ message, onConfirm, onCancel }) {
+  const [vis, setVis] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => setVis(true)); return () => cancelAnimationFrame(t); }, []);
+  return (
+    <div style={{ position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:16,transition:"opacity 0.2s",opacity:vis?1:0 }}>
+      <div style={{ background:"#fff",borderRadius:20,padding:28,maxWidth:360,width:"100%",boxShadow:"0 24px 64px rgba(0,0,0,0.25)",transform:vis?"scale(1) translateY(0)":"scale(0.92) translateY(16px)",transition:"transform 0.25s cubic-bezier(0.34,1.56,0.64,1)" }}>
+        <div style={{ fontSize:40,textAlign:"center",marginBottom:10 }}>🗑️</div>
+        <h3 style={{ margin:"0 0 8px",textAlign:"center",fontSize:17,fontWeight:800,color:"#111827" }}>Konfirmasi Hapus</h3>
+        <p style={{ margin:"0 0 24px",textAlign:"center",color:"#6b7280",fontSize:14,lineHeight:1.5 }}>{message}</p>
+        <div style={{ display:"flex",gap:10 }}>
+          <button onClick={onCancel} style={{ flex:1,padding:"11px",borderRadius:10,border:"1.5px solid #e5e7eb",background:"#f9fafb",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}
+            onMouseEnter={e=>e.currentTarget.style.background="#e5e7eb"} onMouseLeave={e=>e.currentTarget.style.background="#f9fafb"}>Batal</button>
+          <button onClick={onConfirm} style={{ flex:1,padding:"11px",borderRadius:10,border:"none",background:"#dc2626",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}
+            onMouseEnter={e=>e.currentTarget.style.background="#b91c1c"} onMouseLeave={e=>e.currentTarget.style.background="#dc2626"}>Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function useConfirm() {
+  const [dlg, setDlg] = useState(null);
+  const confirm = (message) => new Promise(resolve => setDlg({ message, resolve }));
+  const handleOk  = () => { dlg?.resolve(true);  setDlg(null); };
+  const handleNo  = () => { dlg?.resolve(false); setDlg(null); };
+  const UI = dlg ? <ConfirmDialog message={dlg.message} onConfirm={handleOk} onCancel={handleNo} /> : null;
+  return { confirm, UI };
+}
+
+// ============================================================
+// REUSABLE COMPONENTS
+// ============================================================
+const Badge = ({ children, color }) => {
+  const map = { green:"#d1fae5,#065f46", blue:"#dbeafe,#1e40af", purple:"#ede9fe,#5b21b6", orange:"#ffedd5,#9a3412", red:"#fee2e2,#991b1b", gray:"#f3f4f6,#374151" };
+  const [bg,fg] = (map[color]||map.gray).split(",");
+  return <span style={{ padding:"2px 8px",borderRadius:9999,fontSize:11,fontWeight:700,display:"inline-block",background:bg,color:fg }}>{children}</span>;
+};
+
+function Card({ children, style={}, delay=0 }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), delay); return () => clearTimeout(t); }, [delay]);
+  return (
+    <div style={{ background:"#fff",borderRadius:16,padding:20,boxShadow:"0 2px 12px rgba(0,0,0,0.08)",transition:"opacity 0.38s ease, transform 0.38s ease, box-shadow 0.2s",opacity:on?1:0,transform:on?"translateY(0)":"translateY(14px)",...style }}
+      onMouseEnter={e=>e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,0.13)"}
+      onMouseLeave={e=>e.currentTarget.style.boxShadow="0 2px 12px rgba(0,0,0,0.08)"}>
+      {children}
+    </div>
+  );
+}
+
+function Btn({ children, onClick, variant="primary", size="md", disabled=false, style={} }) {
+  const sz = { sm:{padding:"6px 12px",fontSize:12}, md:{padding:"9px 18px",fontSize:13}, lg:{padding:"12px 24px",fontSize:15} };
+  const vr = { primary:{background:"var(--primary)",color:"#fff"}, secondary:{background:"var(--secondary)",color:"#fff"}, accent:{background:"var(--accent)",color:"#fff"}, outline:{background:"transparent",color:"var(--primary)",border:"2px solid var(--primary)"}, danger:{background:"#dc2626",color:"#fff"}, ghost:{background:"#f3f4f6",color:"#374151"} };
+  return (
+    <button onClick={onClick} disabled={disabled}
+      style={{ border:"none",borderRadius:10,fontWeight:700,cursor:disabled?"not-allowed":"pointer",transition:"all 0.15s",opacity:disabled?0.6:1,fontFamily:"inherit",...sz[size],...vr[variant],...style }}
+      onMouseEnter={e=>{ if(!disabled){e.currentTarget.style.filter="brightness(1.1)";e.currentTarget.style.transform="translateY(-1px)";} }}
+      onMouseLeave={e=>{ e.currentTarget.style.filter="";e.currentTarget.style.transform=""; }}
+      onMouseDown={e=>e.currentTarget.style.transform="scale(0.96)"}
+      onMouseUp={e=>e.currentTarget.style.transform="translateY(-1px)"}
+    >{children}</button>
+  );
+}
+
+const Input = ({ label, value, onChange, type="text", placeholder="", options, required }) => (
+  <div style={{ marginBottom:14 }}>
+    {label&&<label style={{ display:"block",fontSize:12,fontWeight:700,color:"#374151",marginBottom:4 }}>{label}{required&&<span style={{color:"#dc2626"}}> *</span>}</label>}
+    {options
+      ? <select value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%",padding:"9px 12px",borderRadius:8,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit",outline:"none" }}>
+          {options.map(o=><option key={o.value??o} value={o.value??o}>{o.label??o}</option>)}
+        </select>
+      : <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+          style={{ width:"100%",padding:"9px 12px",borderRadius:8,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box" }} />}
+  </div>
+);
+
+function Modal({ title, onClose, children }) {
+  const [vis, setVis] = useState(false);
+  useEffect(()=>{ const t=requestAnimationFrame(()=>setVis(true)); return()=>cancelAnimationFrame(t); },[]);
+  const close = () => { setVis(false); setTimeout(onClose,200); };
+  return (
+    <div style={{ position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16,transition:"opacity 0.2s",opacity:vis?1:0 }}
+      onClick={e=>{ if(e.target===e.currentTarget) close(); }}>
+      <div style={{ background:"#fff",borderRadius:20,padding:28,width:"100%",maxWidth:520,maxHeight:"85vh",overflow:"auto",boxShadow:"0 20px 60px rgba(0,0,0,0.3)",transform:vis?"scale(1) translateY(0)":"scale(0.94) translateY(20px)",transition:"transform 0.25s cubic-bezier(0.34,1.56,0.64,1)" }}>
+        <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20 }}>
+          <h3 style={{ margin:0,fontSize:18,fontWeight:800,color:"var(--dark)" }}>{title}</h3>
+          <button onClick={close} style={{ background:"#f3f4f6",border:"none",borderRadius:8,width:32,height:32,cursor:"pointer",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center" }}
+            onMouseEnter={e=>e.currentTarget.style.background="#e5e7eb"} onMouseLeave={e=>e.currentTarget.style.background="#f3f4f6"}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function TRow({ id, deletingId, even, children }) {
+  const del = deletingId === id;
+  return (
+    <tr style={{ transition:"opacity 0.28s, transform 0.28s", opacity:del?0:1, transform:del?"translateX(24px)":"translateX(0)", background:even?"#f9fafb":"#fff" }}>
+      {children}
+    </tr>
+  );
+}
+
+function ABar({ value, max, color, h=16 }) {
+  const [w, setW] = useState(0);
+  useEffect(()=>{ const t=setTimeout(()=>setW(max>0?(value/max)*100:0),100); return()=>clearTimeout(t); },[value,max]);
+  return <div style={{ background:"#f3f4f6",borderRadius:6,height:h,overflow:"hidden" }}><div style={{ background:color,height:"100%",width:`${w}%`,borderRadius:6,transition:"width 0.7s cubic-bezier(0.4,0,0.2,1)",minWidth:value>0?3:0 }} /></div>;
+}
+
+function BSeg({ value, max, color }) {
+  const [h, setH] = useState(0);
+  useEffect(()=>{ const t=setTimeout(()=>setH(max>0?(value/max)*100:0),120); return()=>clearTimeout(t); },[value,max]);
+  if (!value) return null;
+  return <div style={{ background:color,height:`${h}%`,width:"100%",borderRadius:3,transition:"height 0.65s cubic-bezier(0.4,0,0.2,1)",minHeight:2 }} />;
+}
+
+function Pie({ pct30, partialPct }) {
+  const [anim, setAnim] = useState(false);
+  useEffect(()=>{ const t=setTimeout(()=>setAnim(true),250); return()=>clearTimeout(t); },[]);
+  const p1=anim?pct30:0, p2=anim?partialPct:0;
+  return (
+    <div style={{ position:"relative",width:120,height:120,flexShrink:0 }}>
+      <svg viewBox="0 0 36 36" style={{ width:"100%",height:"100%",transform:"rotate(-90deg)" }}>
+        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#e5e7eb" strokeWidth="3.5" />
+        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#059669" strokeWidth="3.5"
+          strokeDasharray={`${p1} ${100-p1}`} strokeLinecap="round"
+          style={{ transition:"stroke-dasharray 0.9s cubic-bezier(0.4,0,0.2,1)" }} />
+        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#0ea5e9" strokeWidth="3.5"
+          strokeDasharray={`${p2} ${100-p2}`} strokeDashoffset={`-${p1}`} strokeLinecap="round"
+          style={{ transition:"stroke-dasharray 0.9s ease 0.1s,stroke-dashoffset 0.9s ease" }} />
+      </svg>
+      <div style={{ position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column" }}>
+        <div style={{ fontSize:18,fontWeight:900,color:"var(--dark)" }}>{pct30}%</div>
+        <div style={{ fontSize:9,color:"#6b7280" }}>Khatam</div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 1 — STUDENTS
+// ============================================================
+function StudentMenu({ students, setStudents, teachers }) {
+  const [filterClass, setFilterClass] = useState("all");
+  const [search, setSearch] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const { confirm, UI: ConfUI } = useConfirm();
+  const [form, setForm] = useState({ name:"",gender:"Laki-laki",class:7,halaqah:"",nisn:"",teacherId:1,parentName:"",parentWa:"" });
+
+  const filtered = useMemo(()=>students.filter(s=>(filterClass==="all"||String(s.class)===filterClass)&&(search===""||s.name.toLowerCase().includes(search.toLowerCase()))),[students,filterClass,search]);
+  const getT = id => teachers.find(t=>t.id===id);
+
+  const openAdd = () => { setEditItem(null); setForm({name:"",gender:"Laki-laki",class:7,halaqah:teachers[0]?.halaqah||"",nisn:"",teacherId:teachers[0]?.id||1,parentName:"",parentWa:""}); setShowModal(true); };
+  const openEdit = s => { setEditItem(s); setForm({...s}); setShowModal(true); };
+  const handleDelete = async id => {
+    const ok = await confirm("Data santri ini akan dihapus secara permanen. Lanjutkan?");
+    if (!ok) return;
+    setDeletingId(id);
+    setTimeout(()=>{ setStudents(p=>p.filter(s=>s.id!==id)); setDeletingId(null); },320);
+  };
+  const save = () => {
+    if (!form.name.trim()) return;
+    if (editItem) setStudents(p=>p.map(s=>s.id===editItem.id?{...s,...form}:s));
+    else setStudents(p=>[...p,{...form,id:Date.now(),targetJuz:30}]);
+    setShowModal(false);
+  };
+
+  return (
+    <div>
+      {ConfUI}
+      <div style={{ display:"flex",gap:12,marginBottom:20,flexWrap:"wrap",alignItems:"center" }}>
+        <input placeholder="🔍 Cari nama santri..." value={search} onChange={e=>setSearch(e.target.value)}
+          style={{ flex:1,minWidth:160,padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }} />
+        <select value={filterClass} onChange={e=>setFilterClass(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Kelas</option>{[7,8,9,10,11,12].map(c=><option key={c} value={c}>Kelas {c}</option>)}
+        </select>
+        <Btn onClick={openAdd}>+ Tambah</Btn>
+      </div>
+      <div style={{ overflowX:"auto",borderRadius:16,boxShadow:"0 2px 12px rgba(0,0,0,0.06)" }}>
+        <table style={{ width:"100%",borderCollapse:"collapse",fontSize:13 }}>
+          <thead><tr style={{ background:"var(--primary)",color:"#fff" }}>
+            {["No","Nama","Gender","Kelas","Halaqah","NISN","Ustadz","Nama Wali","WA Wali","Aksi"].map(h=><th key={h} style={{ padding:"11px 12px",textAlign:"left",fontWeight:700,whiteSpace:"nowrap" }}>{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {filtered.map((s,i)=>(
+              <TRow key={s.id} id={s.id} deletingId={deletingId} even={i%2===0}>
+                <td style={{ padding:"10px 12px",color:"#6b7280" }}>{i+1}</td>
+                <td style={{ padding:"10px 12px",fontWeight:600,color:"var(--dark)" }}>{s.name}</td>
+                <td style={{ padding:"10px 12px" }}><Badge color={s.gender==="Laki-laki"?"blue":"purple"}>{s.gender}</Badge></td>
+                <td style={{ padding:"10px 12px" }}><Badge color="orange">Kelas {s.class}</Badge></td>
+                <td style={{ padding:"10px 12px" }}>{s.halaqah}</td>
+                <td style={{ padding:"10px 12px",fontFamily:"monospace",fontSize:12 }}>{s.nisn}</td>
+                <td style={{ padding:"10px 12px" }}>{getT(s.teacherId)?.name||"-"}</td>
+                <td style={{ padding:"10px 12px" }}>{s.parentName}</td>
+                <td style={{ padding:"10px 12px",fontFamily:"monospace",fontSize:12 }}>{s.parentWa}</td>
+                <td style={{ padding:"10px 12px" }}>
+                  <div style={{ display:"flex",gap:6 }}>
+                    <Btn size="sm" variant="outline" onClick={()=>openEdit(s)}>Edit</Btn>
+                    <Btn size="sm" variant="danger" onClick={()=>handleDelete(s.id)}>Hapus</Btn>
+                  </div>
+                </td>
+              </TRow>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ marginTop:10,color:"#6b7280",fontSize:12 }}>Menampilkan {filtered.length} dari {students.length} santri</div>
+      {showModal&&(
+        <Modal title={editItem?"Edit Data Santri":"Tambah Santri Baru"} onClose={()=>setShowModal(false)}>
+          <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px" }}>
+            <div style={{ gridColumn:"1/-1" }}><Input label="Nama Lengkap" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} required /></div>
+            <Input label="Jenis Kelamin" value={form.gender} onChange={v=>setForm(f=>({...f,gender:v}))} options={["Laki-laki","Perempuan"]} />
+            <Input label="Kelas" value={form.class} onChange={v=>setForm(f=>({...f,class:Number(v)}))} options={[7,8,9,10,11,12].map(c=>({value:c,label:`Kelas ${c}`}))} />
+            <Input label="Halaqah" value={form.halaqah} onChange={v=>setForm(f=>({...f,halaqah:v}))} options={teachers.map(t=>({value:t.halaqah,label:t.halaqah}))} />
+            <Input label="Ustadz/Ustadzah" value={form.teacherId} onChange={v=>setForm(f=>({...f,teacherId:Number(v)}))} options={teachers.map(t=>({value:t.id,label:t.name}))} />
+            <div style={{ gridColumn:"1/-1" }}><Input label="NISN" value={form.nisn} onChange={v=>setForm(f=>({...f,nisn:v}))} /></div>
+            <Input label="Nama Wali" value={form.parentName} onChange={v=>setForm(f=>({...f,parentName:v}))} />
+            <Input label="WA Wali" value={form.parentWa} onChange={v=>setForm(f=>({...f,parentWa:v}))} />
+          </div>
+          <div style={{ display:"flex",gap:10,justifyContent:"flex-end",marginTop:8 }}>
+            <Btn variant="ghost" onClick={()=>setShowModal(false)}>Batal</Btn>
+            <Btn onClick={save}>{editItem?"Simpan Perubahan":"Tambah Santri"}</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 2 — TEACHERS
+// ============================================================
+function TeacherMenu({ teachers, setTeachers }) {
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const { confirm, UI: ConfUI } = useConfirm();
+  const [form, setForm] = useState({ name:"",gender:"Laki-laki",wa:"",alumnus:"",halaqah:"" });
+
+  const openAdd = () => { setEditItem(null); setForm({name:"",gender:"Laki-laki",wa:"",alumnus:"",halaqah:""}); setShowModal(true); };
+  const openEdit = t => { setEditItem(t); setForm({...t}); setShowModal(true); };
+  const handleDelete = async id => {
+    const ok = await confirm("Data ustadz/ustadzah ini akan dihapus secara permanen. Lanjutkan?");
+    if (!ok) return;
+    setDeletingId(id);
+    setTimeout(()=>{ setTeachers(p=>p.filter(t=>t.id!==id)); setDeletingId(null); },320);
+  };
+  const save = () => {
+    if (!form.name.trim()) return;
+    if (editItem) setTeachers(p=>p.map(t=>t.id===editItem.id?{...t,...form}:t));
+    else setTeachers(p=>[...p,{...form,id:Date.now()}]);
+    setShowModal(false);
+  };
+
+  return (
+    <div>
+      {ConfUI}
+      <div style={{ display:"flex",justifyContent:"flex-end",marginBottom:20 }}>
+        <Btn onClick={openAdd}>+ Tambah Ustadz/Ustadzah</Btn>
+      </div>
+      <div style={{ overflowX:"auto",borderRadius:16,boxShadow:"0 2px 12px rgba(0,0,0,0.06)" }}>
+        <table style={{ width:"100%",borderCollapse:"collapse",fontSize:13 }}>
+          <thead><tr style={{ background:"var(--secondary)",color:"#fff" }}>
+            {["No","Nama","Jenis Kelamin","No. WA","Alumnus","Halaqah","Aksi"].map(h=><th key={h} style={{ padding:"11px 14px",textAlign:"left",fontWeight:700 }}>{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {teachers.map((t,i)=>(
+              <TRow key={t.id} id={t.id} deletingId={deletingId} even={i%2===0}>
+                <td style={{ padding:"12px 14px",color:"#6b7280" }}>{i+1}</td>
+                <td style={{ padding:"12px 14px",fontWeight:700,color:"var(--dark)" }}>{t.name}</td>
+                <td style={{ padding:"12px 14px" }}><Badge color={t.gender==="Laki-laki"?"blue":"purple"}>{t.gender}</Badge></td>
+                <td style={{ padding:"12px 14px",fontFamily:"monospace" }}>{t.wa}</td>
+                <td style={{ padding:"12px 14px" }}>{t.alumnus}</td>
+                <td style={{ padding:"12px 14px" }}><Badge color="green">{t.halaqah}</Badge></td>
+                <td style={{ padding:"12px 14px" }}>
+                  <div style={{ display:"flex",gap:6 }}>
+                    <Btn size="sm" variant="outline" onClick={()=>openEdit(t)}>Edit</Btn>
+                    <Btn size="sm" variant="danger" onClick={()=>handleDelete(t.id)}>Hapus</Btn>
+                  </div>
+                </td>
+              </TRow>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {showModal&&(
+        <Modal title={editItem?"Edit Data Ustadz":"Tambah Ustadz Baru"} onClose={()=>setShowModal(false)}>
+          <Input label="Nama Lengkap" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} required />
+          <Input label="Jenis Kelamin" value={form.gender} onChange={v=>setForm(f=>({...f,gender:v}))} options={["Laki-laki","Perempuan"]} />
+          <Input label="No. WhatsApp" value={form.wa} onChange={v=>setForm(f=>({...f,wa:v}))} />
+          <Input label="Alumnus Pesantren" value={form.alumnus} onChange={v=>setForm(f=>({...f,alumnus:v}))} />
+          <Input label="Nama Halaqah" value={form.halaqah} onChange={v=>setForm(f=>({...f,halaqah:v}))} />
+          <div style={{ display:"flex",gap:10,justifyContent:"flex-end" }}>
+            <Btn variant="ghost" onClick={()=>setShowModal(false)}>Batal</Btn>
+            <Btn onClick={save}>{editItem?"Simpan":"Tambah"}</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 3 — DEPOSITS
+// ============================================================
+function DepositMenu({ deposits, setDeposits, students, teachers }) {
+  const [fCls, setFCls] = useState("all");
+  const [fT, setFT] = useState("all");
+  const [fType, setFType] = useState("all");
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const { confirm, UI: ConfUI } = useConfirm();
+  const [form, setForm] = useState({ studentId:students[0]?.id||1,date:new Date().toISOString().split("T")[0],type:"sabaq",juz:1,surahName:"Al-Fatihah",startAyat:1,endAyat:7,lines:8,notes:"",attendance:"Hadir",score:100,mistakes:0 });
+
+  const getS = id => students.find(s=>s.id===id);
+  const filtered = useMemo(()=>deposits.filter(d=>{ const s=getS(d.studentId); if(!s)return false; if(fCls!=="all"&&String(s.class)!==fCls)return false; if(fT!=="all"&&String(s.teacherId)!==fT)return false; if(fType!=="all"&&d.type!==fType)return false; return true; }).slice(-100).reverse(),[deposits,fCls,fT,fType]);
+
+  const tC = { sabaq:"green",sabqi:"blue",manzil:"purple" };
+  const aC = { Hadir:"green",Izin:"blue",Terlambat:"orange",Alpha:"red",Sakit:"gray" };
+
+  const openAdd = () => { setEditItem(null); setForm({studentId:students[0]?.id||1,date:new Date().toISOString().split("T")[0],type:"sabaq",juz:1,surahName:"Al-Fatihah",startAyat:1,endAyat:7,lines:8,notes:"",attendance:"Hadir",score:100,mistakes:0}); setShowModal(true); };
+  const openEdit = d => { setEditItem(d); setForm({...d}); setShowModal(true); };
+  const handleDelete = async id => {
+    const ok = await confirm("Data setoran ini akan dihapus secara permanen. Lanjutkan?");
+    if (!ok) return;
+    setDeletingId(id);
+    setTimeout(()=>{ setDeposits(p=>p.filter(d=>d.id!==id)); setDeletingId(null); },320);
+  };
+  const save = () => {
+    if (editItem) setDeposits(p=>p.map(d=>d.id===editItem.id?{...d,...form}:d));
+    else setDeposits(p=>[...p,{...form,id:Date.now()}]);
+    setShowModal(false);
+  };
+  const bump = () => { const m=form.mistakes+1; setForm(f=>({...f,mistakes:m,score:Math.max(70,100-m*5)})); };
+  const reset = () => setForm(f=>({...f,mistakes:0,score:100}));
+
+  return (
+    <div>
+      {ConfUI}
+      <div style={{ display:"flex",gap:12,marginBottom:20,flexWrap:"wrap",alignItems:"center" }}>
+        <select value={fCls} onChange={e=>setFCls(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Kelas</option>{[7,8,9,10,11,12].map(c=><option key={c} value={c}>Kelas {c}</option>)}
+        </select>
+        <select value={fT} onChange={e=>setFT(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Ustadz</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select value={fType} onChange={e=>setFType(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Jenis</option><option value="sabaq">Sabaq</option><option value="sabqi">Sabqi</option><option value="manzil">Manzil</option>
+        </select>
+        <div style={{ marginLeft:"auto" }}><Btn onClick={openAdd}>+ Input Setoran</Btn></div>
+      </div>
+      <div style={{ overflowX:"auto",borderRadius:16,boxShadow:"0 2px 12px rgba(0,0,0,0.06)" }}>
+        <table style={{ width:"100%",borderCollapse:"collapse",fontSize:12 }}>
+          <thead><tr style={{ background:"var(--primary)",color:"#fff" }}>
+            {["Tanggal","Santri","Kelas","Jenis","Juz","Surah","Ayat","Baris","Skor","Kehadiran","Ket","Aksi"].map(h=><th key={h} style={{ padding:"10px",textAlign:"left",fontWeight:700,whiteSpace:"nowrap" }}>{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {filtered.map((d,i)=>{ const s=getS(d.studentId); return(
+              <TRow key={d.id} id={d.id} deletingId={deletingId} even={i%2===0}>
+                <td style={{ padding:"9px 10px",whiteSpace:"nowrap" }}>{d.date}</td>
+                <td style={{ padding:"9px 10px",fontWeight:600 }}>{s?.name||"?"}</td>
+                <td style={{ padding:"9px 10px" }}><Badge color="orange">{s?.class}</Badge></td>
+                <td style={{ padding:"9px 10px" }}><Badge color={tC[d.type]}>{d.type.charAt(0).toUpperCase()+d.type.slice(1)}</Badge></td>
+                <td style={{ padding:"9px 10px",textAlign:"center" }}>{d.juz}</td>
+                <td style={{ padding:"9px 10px",whiteSpace:"nowrap" }}>{d.surahName}</td>
+                <td style={{ padding:"9px 10px" }}>{d.startAyat}–{d.endAyat}</td>
+                <td style={{ padding:"9px 10px",textAlign:"center" }}>{d.lines}</td>
+                <td style={{ padding:"9px 10px" }}><span style={{ fontWeight:700,color:d.score>=90?"#059669":d.score>=75?"#d97706":"#dc2626" }}>{d.score}</span></td>
+                <td style={{ padding:"9px 10px" }}><Badge color={aC[d.attendance]||"gray"}>{d.attendance}</Badge></td>
+                <td style={{ padding:"9px 10px",maxWidth:100,overflow:"hidden",textOverflow:"ellipsis" }}>{d.notes}</td>
+                <td style={{ padding:"9px 10px" }}>
+                  <div style={{ display:"flex",gap:4 }}>
+                    <Btn size="sm" variant="outline" onClick={()=>openEdit(d)}>Edit</Btn>
+                    <Btn size="sm" variant="danger" onClick={()=>handleDelete(d.id)}>Hapus</Btn>
+                  </div>
+                </td>
+              </TRow>
+            );})}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ marginTop:10,color:"#6b7280",fontSize:12 }}>Menampilkan 100 setoran terbaru dari {deposits.length} total</div>
+      {showModal&&(
+        <Modal title={editItem?"Edit Setoran":"Input Setoran Baru"} onClose={()=>setShowModal(false)}>
+          <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px" }}>
+            <div style={{ gridColumn:"1/-1" }}><Input label="Santri" value={form.studentId} onChange={v=>setForm(f=>({...f,studentId:Number(v)}))} options={students.map(s=>({value:s.id,label:`${s.name} - Kls ${s.class}`}))} /></div>
+            <Input label="Tanggal" type="date" value={form.date} onChange={v=>setForm(f=>({...f,date:v}))} />
+            <Input label="Jenis Setoran" value={form.type} onChange={v=>setForm(f=>({...f,type:v}))} options={[{value:"sabaq",label:"Sabaq"},{value:"sabqi",label:"Sabqi"},{value:"manzil",label:"Manzil"}]} />
+            <Input label="Juz" value={form.juz} onChange={v=>setForm(f=>({...f,juz:Number(v)}))} options={Array.from({length:30},(_,i)=>({value:i+1,label:`Juz ${i+1}`}))} />
+            <Input label="Nama Surah" value={form.surahName} onChange={v=>setForm(f=>({...f,surahName:v}))} options={SURAH_LIST.map(s=>({value:s.name,label:`${s.no}. ${s.name}`}))} />
+            <Input label="Ayat Mulai" type="number" value={form.startAyat} onChange={v=>setForm(f=>({...f,startAyat:Number(v)}))} />
+            <Input label="Ayat Akhir" type="number" value={form.endAyat} onChange={v=>setForm(f=>({...f,endAyat:Number(v)}))} />
+            <Input label="Jumlah Baris" type="number" value={form.lines} onChange={v=>setForm(f=>({...f,lines:Number(v)}))} />
+            <Input label="Kehadiran" value={form.attendance} onChange={v=>setForm(f=>({...f,attendance:v}))} options={["Hadir","Izin","Terlambat","Alpha","Sakit"]} />
+            <div style={{ gridColumn:"1/-1" }}>
+              <div style={{ background:"#f9fafb",borderRadius:12,padding:14,marginBottom:14,border:"1.5px solid #e5e7eb" }}>
+                <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
+                  <span style={{ fontWeight:700,fontSize:13 }}>Skor Kelancaran</span>
+                  <span style={{ fontSize:26,fontWeight:900,color:form.score>=90?"#059669":form.score>=75?"#d97706":"#dc2626",transition:"color 0.2s" }}>{form.score}</span>
+                </div>
+                <div style={{ fontSize:12,color:"#6b7280",marginBottom:10 }}>Kesalahan: {form.mistakes}× (−5 per kesalahan)</div>
+                <div style={{ display:"flex",gap:8 }}>
+                  <Btn variant="danger" size="sm" onClick={bump}>− 5 (Kesalahan)</Btn>
+                  <Btn variant="ghost" size="sm" onClick={reset}>Reset ke 100</Btn>
+                </div>
+              </div>
+            </div>
+            <div style={{ gridColumn:"1/-1" }}><Input label="Catatan" value={form.notes} onChange={v=>setForm(f=>({...f,notes:v}))} /></div>
+          </div>
+          <div style={{ display:"flex",gap:10,justifyContent:"flex-end" }}>
+            <Btn variant="ghost" onClick={()=>setShowModal(false)}>Batal</Btn>
+            <Btn onClick={save}>{editItem?"Simpan":"Input Setoran"}</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 4 — MONTHLY REPORT
+// ============================================================
+function ReportMenu({ deposits, students, teachers }) {
+  const today = new Date();
+  const [fm, setFm] = useState(`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}`);
+  const [fH, setFH] = useState("all"), [fT, setFT] = useState("all"), [selSt, setSelSt] = useState(students[0]?.id||1);
+  const hl = [...new Set(students.map(s=>s.halaqah))];
+  const [yr, mo] = fm.split("-").map(Number);
+  const fSt = useMemo(()=>students.filter(s=>(fH==="all"||s.halaqah===fH)&&(fT==="all"||String(s.teacherId)===fT)),[students,fH,fT]);
+  const st = students.find(s=>s.id===selSt);
+  const gmd = (y,m)=>deposits.filter(d=>{const[dy,dm]=d.date.split("-").map(Number);return dy===y&&dm===m&&d.studentId===selSt;});
+  const cur=gmd(yr,mo);
+  const p1d=new Date(yr,mo-2,1), p1=gmd(p1d.getFullYear(),p1d.getMonth()+1);
+  const p2d=new Date(yr,mo-3,1), p2=gmd(p2d.getFullYear(),p2d.getMonth()+1);
+  const cs=deps=>{ const tL=deps.reduce((a,d)=>a+d.lines,0),tP=Math.floor(tL/15),tJ=Math.floor(tP/20),aS=deps.length?Math.round(deps.reduce((a,d)=>a+d.score,0)/deps.length):0,pr=deps.filter(d=>d.attendance==="Hadir").length,ab=deps.filter(d=>d.attendance!=="Hadir").length,uS=[...new Set(deps.map(d=>d.surahName))]; return{tL,tP,tJ,aS,pr,ab,uS,n:deps.length}; };
+  const cc=cs(cur),c1=cs(p1),c2=cs(p2);
+  const asl={}; students.forEach(s=>{ asl[s.id]=deposits.filter(d=>d.studentId===s.id).reduce((a,d)=>a+d.lines,0); });
+  const rank=Object.values(asl).filter(v=>v>(asl[selSt]||0)).length+1;
+  const dim=new Date(yr,mo,0).getDate();
+  const ds={};
+  for(let d=1;d<=dim;d++){const ds2=`${yr}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`;const dd=cur.filter(x=>x.date===ds2);ds[d]={sabaq:dd.filter(x=>x.type==="sabaq").reduce((a,x)=>a+x.lines,0),sabqi:dd.filter(x=>x.type==="sabqi").reduce((a,x)=>a+x.lines,0),manzil:dd.filter(x=>x.type==="manzil").reduce((a,x)=>a+x.lines,0),score:dd.length?Math.round(dd.reduce((a,x)=>a+x.score,0)/dd.length):null,att:dd.length?dd[0].attendance:null};}
+  const cj=[...new Set(deposits.filter(d=>d.studentId===selSt&&d.type==="sabaq").map(d=>d.juz))].sort((a,b)=>a-b);
+  const rj=Array.from({length:30},(_,i)=>i+1).filter(j=>!cj.includes(j));
+  const ML=(y,m)=>new Date(y,m-1,1).toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const aC={Hadir:"#059669",Izin:"#2563eb",Terlambat:"#d97706",Alpha:"#dc2626",Sakit:"#6b7280"};
+
+  return (
+    <div>
+      <div style={{ display:"flex",gap:12,marginBottom:20,flexWrap:"wrap" }}>
+        <input type="month" value={fm} onChange={e=>setFm(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }} />
+        <select value={fH} onChange={e=>setFH(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Halaqah</option>{hl.map(h=><option key={h} value={h}>{h}</option>)}
+        </select>
+        <select value={fT} onChange={e=>setFT(e.target.value)} style={{ padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          <option value="all">Semua Ustadz</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select value={selSt} onChange={e=>setSelSt(Number(e.target.value))} style={{ flex:1,minWidth:180,padding:"9px 14px",borderRadius:10,border:"1.5px solid #e5e7eb",fontSize:13,fontFamily:"inherit" }}>
+          {fSt.map(s=><option key={s.id} value={s.id}>{s.name} - Kelas {s.class}</option>)}
+        </select>
+      </div>
+
+      <Card style={{ marginBottom:16,background:"linear-gradient(135deg, var(--primary), var(--secondary))",color:"#fff" }} delay={0}>
+        <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12 }}>
+          <div><div style={{ fontSize:22,fontWeight:900 }}>{st?.name}</div><div style={{ opacity:0.85,fontSize:13 }}>Kelas {st?.class} | {st?.halaqah} | {ML(yr,mo)}</div></div>
+          <div style={{ textAlign:"right" }}><div style={{ fontSize:13,opacity:0.8 }}>Peringkat</div><div style={{ fontSize:36,fontWeight:900 }}>#{rank}</div><div style={{ fontSize:12,opacity:0.8 }}>dari {students.length} santri</div></div>
+        </div>
+        <div style={{ marginTop:16 }}>
+          <div style={{ display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:6 }}><span>Progress Total Hafalan</span><span>{Math.round((cj.length/30)*100)}% dari 30 Juz</span></div>
+          <div style={{ background:"rgba(255,255,255,0.3)",borderRadius:99,height:12 }}>
+            <div style={{ background:"#fff",borderRadius:99,height:12,width:`${Math.round((cj.length/30)*100)}%`,transition:"width 0.8s ease" }} />
+          </div>
+          <div style={{ fontSize:12,marginTop:4,opacity:0.8 }}>{cj.length} Juz selesai · {30-cj.length} Juz tersisa</div>
+        </div>
+      </Card>
+
+      <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:12,marginBottom:16 }}>
+        {[{l:"Baris Bulan Ini",v:cc.tL,s:"baris",c:"#0ea5e9"},{l:"Total Halaman",v:cc.tP,s:"halaman",c:"#8b5cf6"},{l:"Total Juz",v:cc.tJ,s:"juz",c:"#059669"},{l:"Avg Skor",v:cc.aS,s:"/ 100",c:"#d97706"},{l:"Hari Hadir",v:cc.pr,s:"hari",c:"#10b981"},{l:"Hari Absen",v:cc.ab,s:"hari",c:"#dc2626"}].map((x,i)=>(
+          <Card key={x.l} delay={i*50} style={{ textAlign:"center",borderTop:`4px solid ${x.c}` }}>
+            <div style={{ fontSize:28,fontWeight:900,color:x.c }}>{x.v}</div>
+            <div style={{ fontSize:11,color:"#6b7280" }}>{x.s}</div>
+            <div style={{ fontSize:11,fontWeight:600,color:"#374151",marginTop:4 }}>{x.l}</div>
+          </Card>
+        ))}
+      </div>
+
+      <Card style={{ marginBottom:16 }} delay={100}>
+        <div style={{ fontWeight:800,fontSize:15,marginBottom:14,color:"var(--dark)" }}>Perbandingan 3 Bulan Terakhir</div>
+        <div style={{ overflowX:"auto" }}>
+          <table style={{ width:"100%",borderCollapse:"collapse",fontSize:13 }}>
+            <thead><tr style={{ background:"#f3f4f6" }}>{["Bulan","Setoran","Baris","Halaman","Avg Skor","Hadir"].map(h=><th key={h} style={{ padding:"8px 12px",textAlign:h==="Bulan"?"left":"center" }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {[{l:ML(p2d.getFullYear(),p2d.getMonth()+1),s:c2},{l:ML(p1d.getFullYear(),p1d.getMonth()+1),s:c1},{l:ML(yr,mo),s:cc,hi:true}].map(r=>(
+                <tr key={r.l} style={{ background:r.hi?"#f0fdf4":"transparent",borderBottom:"1px solid #e5e7eb" }}>
+                  <td style={{ padding:"9px 12px",fontWeight:r.hi?700:400 }}>{r.l}</td>
+                  <td style={{ padding:"9px 12px",textAlign:"center" }}>{r.s.n}</td>
+                  <td style={{ padding:"9px 12px",textAlign:"center",fontWeight:700 }}>{r.s.tL}</td>
+                  <td style={{ padding:"9px 12px",textAlign:"center" }}>{r.s.tP}</td>
+                  <td style={{ padding:"9px 12px",textAlign:"center" }}><span style={{ color:r.s.aS>=90?"#059669":r.s.aS>=75?"#d97706":"#dc2626",fontWeight:700 }}>{r.s.aS}</span></td>
+                  <td style={{ padding:"9px 12px",textAlign:"center" }}>{r.s.pr}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card style={{ marginBottom:16 }} delay={150}>
+        <div style={{ fontWeight:800,fontSize:15,marginBottom:14,color:"var(--dark)" }}>Log Harian — {ML(yr,mo)}</div>
+        <div style={{ overflowX:"auto" }}>
+          <table style={{ width:"100%",borderCollapse:"collapse",fontSize:12 }}>
+            <thead><tr style={{ background:"var(--primary)",color:"#fff" }}>{["Tgl","Sabaq","Sabqi","Manzil","Total","Skor","Ket"].map(h=><th key={h} style={{ padding:"8px 10px",textAlign:"center",fontWeight:700 }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {Array.from({length:dim},(_,i)=>i+1).map(d=>{const x=ds[d],t=x.sabaq+x.sabqi+x.manzil;return(
+                <tr key={d} style={{ background:d%2===0?"#f9fafb":"#fff",borderBottom:"1px solid #e5e7eb" }}>
+                  <td style={{ padding:"7px 10px",textAlign:"center",fontWeight:600 }}>{d}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center",color:"#059669" }}>{x.sabaq||"–"}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center",color:"#2563eb" }}>{x.sabqi||"–"}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center",color:"#7c3aed" }}>{x.manzil||"–"}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center",fontWeight:700 }}>{t||"–"}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center" }}>{x.score?<span style={{ fontWeight:700,color:x.score>=90?"#059669":x.score>=75?"#d97706":"#dc2626" }}>{x.score}</span>:"–"}</td>
+                  <td style={{ padding:"7px 10px",textAlign:"center" }}>{x.att?<span style={{ color:aC[x.att]||"#374151",fontWeight:600,fontSize:11 }}>{x.att}</span>:"–"}</td>
+                </tr>
+              );})}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:12 }} className="grid-2col">
+        <Card delay={200}><div style={{ fontWeight:800,fontSize:14,marginBottom:12,color:"#059669" }}>✅ Juz Selesai ({cj.length})</div><div style={{ display:"flex",flexWrap:"wrap",gap:6 }}>{cj.map(j=><span key={j} style={{ background:"#d1fae5",color:"#065f46",padding:"4px 10px",borderRadius:99,fontSize:12,fontWeight:700 }}>Juz {j}</span>)}{cj.length===0&&<span style={{ color:"#9ca3af",fontSize:12 }}>Belum ada</span>}</div></Card>
+        <Card delay={240}><div style={{ fontWeight:800,fontSize:14,marginBottom:12,color:"#dc2626" }}>📖 Juz Tersisa ({rj.length})</div><div style={{ display:"flex",flexWrap:"wrap",gap:6 }}>{rj.slice(0,15).map(j=><span key={j} style={{ background:"#fee2e2",color:"#991b1b",padding:"4px 10px",borderRadius:99,fontSize:12,fontWeight:700 }}>Juz {j}</span>)}{rj.length>15&&<span style={{ color:"#9ca3af",fontSize:12 }}>+{rj.length-15} lainnya</span>}</div></Card>
+        <Card style={{ gridColumn:"1/-1" }} delay={280}><div style={{ fontWeight:800,fontSize:14,marginBottom:12,color:"var(--dark)" }}>📝 Surah Bulan Ini ({cc.uS.length})</div><div style={{ display:"flex",flexWrap:"wrap",gap:6 }}>{cc.uS.map(s=><span key={s} style={{ background:"#ede9fe",color:"#5b21b6",padding:"4px 10px",borderRadius:99,fontSize:12 }}>{s}</span>)}</div></Card>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 5 — DASHBOARD
+// ============================================================
+function DashboardMenu({ deposits, students, teachers }) {
+  const today=new Date(), cy=today.getFullYear(), cm=today.getMonth()+1;
+  const pd=new Date(today.getFullYear(),today.getMonth()-1,1), py=pd.getFullYear(), pm=pd.getMonth()+1;
+  const cD=deposits.filter(d=>{const[y,m]=d.date.split("-").map(Number);return y===cy&&m===cm;});
+  const pD=deposits.filter(d=>{const[y,m]=d.date.split("-").map(Number);return y===py&&m===pm;});
+  // tJ = whole juz (integer 0-30), rP = remaining pages (0-19)
+  const sT=useMemo(()=>students.map(s=>{const aD=deposits.filter(d=>d.studentId===s.id),tL=aD.reduce((a,d)=>a+d.lines,0),tP=Math.floor(tL/15),tJ=Math.floor(tP/20),rP=tP%20;return{...s,tL,tP,tJ,rP};}), [deposits,students]);
+  const top10=[...sT].sort((a,b)=>b.tL-a.tL).slice(0,10);
+  const bot10=[...sT].sort((a,b)=>a.tL-b.tL).slice(0,10);
+  const totL=deposits.reduce((a,d)=>a+d.lines,0);
+  const hl=[...new Set(students.map(s=>s.halaqah))];
+  const sD={c:{90:0,75:0,60:0,b:0},p:{90:0,75:0,60:0,b:0}};
+  cD.forEach(d=>{if(d.score>=90)sD.c[90]++;else if(d.score>=75)sD.c[75]++;else if(d.score>=60)sD.c[60]++;else sD.c.b++;});
+  pD.forEach(d=>{if(d.score>=90)sD.p[90]++;else if(d.score>=75)sD.p[75]++;else if(d.score>=60)sD.p[60]++;else sD.p.b++;});
+  const mD={"0–1 Juz":0,"2–5 Juz":0,"6–10 Juz":0,"11–20 Juz":0,"21–30 Juz":0};
+  sT.forEach(s=>{if(s.tJ<=1)mD["0–1 Juz"]++;else if(s.tJ<=5)mD["2–5 Juz"]++;else if(s.tJ<=10)mD["6–10 Juz"]++;else if(s.tJ<=20)mD["11–20 Juz"]++;else mD["21–30 Juz"]++;});
+  const l14=Array.from({length:14},(_,i)=>{const d=new Date(today);d.setDate(d.getDate()-13+i);const ds=d.toISOString().split("T")[0],dd=deposits.filter(x=>x.date===ds);return{label:d.toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),sabaq:dd.filter(x=>x.type==="sabaq").reduce((a,x)=>a+x.lines,0),sabqi:dd.filter(x=>x.type==="sabqi").reduce((a,x)=>a+x.lines,0),manzil:dd.filter(x=>x.type==="manzil").reduce((a,x)=>a+x.lines,0)};});
+  const mDL=Math.max(...l14.map(d=>d.sabaq+d.sabqi+d.manzil),1);
+  const clD=[7,8,9,10,11,12].map(c=>({class:c,count:students.filter(s=>s.class===c).length,lines:deposits.filter(d=>{const s=students.find(x=>x.id===d.studentId);return s?.class===c;}).reduce((a,d)=>a+d.lines,0)}));
+  const mCL=Math.max(...clD.map(c=>c.lines),1);
+  const ach=sT.filter(s=>s.tJ>=30).length, p30=Math.round((ach/students.length)*100), pp=Math.round((sT.filter(s=>s.tJ>=1&&s.tJ<30).length/students.length)*100);
+  const cards=[{l:"Total Santri",v:students.length,icon:"👥",c:"#0ea5e9"},{l:"Total Ustadz",v:teachers.length,icon:"🎓",c:"#8b5cf6"},{l:"Total Halaqah",v:hl.length,icon:"📿",c:"#059669"},{l:"Total Baris",v:totL.toLocaleString(),icon:"📖",c:"#d97706"}];
+
+  return (
+    <div>
+      <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:14,marginBottom:20 }}>
+        {cards.map((c,i)=>(
+          <div key={c.l} style={{ borderRadius:16,padding:20,background:`linear-gradient(135deg, ${c.c}22, ${c.c}11)`,border:`2px solid ${c.c}44`,transition:"transform 0.2s, box-shadow 0.2s",animation:`fadeSlideUp 0.4s ease ${i*80}ms both` }}
+            onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow=`0 10px 28px ${c.c}33`;}}
+            onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="";}}>
+            <div style={{ fontSize:32,marginBottom:8 }}>{c.icon}</div>
+            <div style={{ fontSize:30,fontWeight:900,color:c.c }}>{c.v}</div>
+            <div style={{ fontSize:12,fontWeight:700,color:"#374151" }}>{c.l}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14 }} className="grid-2col">
+        <Card delay={0}>
+          <div style={{ fontWeight:800,fontSize:14,marginBottom:12,color:"#d97706" }}>🏆 Top 10 Hafalan Terbanyak</div>
+          {top10.map((s,i)=>(
+            <div key={s.id} style={{ display:"flex",alignItems:"center",gap:10,marginBottom:7,padding:"6px 8px",background:i<3?"#fffbeb":"transparent",borderRadius:8,transition:"background 0.15s",cursor:"default" }}
+              onMouseEnter={e=>e.currentTarget.style.background="#f9fafb"} onMouseLeave={e=>e.currentTarget.style.background=i<3?"#fffbeb":"transparent"}>
+              <span style={{ width:24,height:24,borderRadius:99,background:i===0?"#fbbf24":i===1?"#9ca3af":i===2?"#d97706":"#e5e7eb",color:i<3?"#fff":"#374151",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900,flexShrink:0 }}>{i+1}</span>
+              <div style={{ flex:1,minWidth:0 }}><div style={{ fontWeight:700,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{s.name}</div><div style={{ fontSize:11,color:"#6b7280" }}>Kelas {s.class}</div></div>
+              {/* FIX: juzLabel ensures whole numbers only, no decimals */}
+              <span style={{ fontSize:12,fontWeight:700,color:"var(--primary)",whiteSpace:"nowrap" }}>{juzLabel(s.tJ, s.rP)}</span>
+            </div>
+          ))}
+        </Card>
+        <Card delay={60}>
+          <div style={{ fontWeight:800,fontSize:14,marginBottom:12,color:"#dc2626" }}>⚠️ Top 10 Perlu Perhatian</div>
+          {bot10.map((s,i)=>(
+            <div key={s.id} style={{ display:"flex",alignItems:"center",gap:10,marginBottom:7,padding:"6px 8px",borderRadius:8,transition:"background 0.15s",cursor:"default" }}
+              onMouseEnter={e=>e.currentTarget.style.background="#f9fafb"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <span style={{ width:24,height:24,borderRadius:99,background:"#fee2e2",color:"#dc2626",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900,flexShrink:0 }}>{i+1}</span>
+              <div style={{ flex:1,minWidth:0 }}><div style={{ fontWeight:700,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{s.name}</div><div style={{ fontSize:11,color:"#6b7280" }}>Kelas {s.class}</div></div>
+              <span style={{ fontSize:12,fontWeight:700,color:"#dc2626",whiteSpace:"nowrap" }}>{juzLabel(s.tJ, s.rP)}</span>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <Card style={{ marginBottom:14 }} delay={80}>
+        <div style={{ fontWeight:800,fontSize:14,marginBottom:14,color:"var(--dark)" }}>📊 Statistik Baris Harian (14 Hari Terakhir)</div>
+        <div style={{ display:"flex",gap:4,alignItems:"flex-end",height:130 }}>
+          {l14.map((d,i)=>(
+            <div key={i} style={{ flex:1,display:"flex",flexDirection:"column",alignItems:"center" }}>
+              <div style={{ width:"100%",display:"flex",flexDirection:"column-reverse",gap:1,height:100 }}>
+                <BSeg value={d.sabaq} max={mDL} color="#059669" />
+                <BSeg value={d.sabqi} max={mDL} color="#2563eb" />
+                <BSeg value={d.manzil} max={mDL} color="#7c3aed" />
+              </div>
+              <span style={{ fontSize:9,color:"#9ca3af",transform:"rotate(-40deg)",transformOrigin:"center",whiteSpace:"nowrap",marginTop:6 }}>{d.label}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ display:"flex",gap:14,marginTop:14,justifyContent:"center" }}>
+          {[{c:"#059669",l:"Sabaq"},{c:"#2563eb",l:"Sabqi"},{c:"#7c3aed",l:"Manzil"}].map(x=>(
+            <div key={x.l} style={{ display:"flex",alignItems:"center",gap:5 }}><div style={{ width:12,height:12,borderRadius:3,background:x.c }} /><span style={{ fontSize:11 }}>{x.l}</span></div>
+          ))}
+        </div>
+      </Card>
+
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14 }} className="grid-2col">
+        <Card delay={120}>
+          <div style={{ fontWeight:800,fontSize:14,marginBottom:14,color:"var(--dark)" }}>🎯 Distribusi Skor Kelancaran</div>
+          {[{l:"Sangat Baik (90–100)",p:sD.p[90],c2:sD.c[90],col:"#059669"},{l:"Baik (75–89)",p:sD.p[75],c2:sD.c[75],col:"#0ea5e9"},{l:"Cukup (60–74)",p:sD.p[60],c2:sD.c[60],col:"#d97706"},{l:"Kurang (<60)",p:sD.p.b,c2:sD.c.b,col:"#dc2626"}].map(r=>(
+            <div key={r.l} style={{ marginBottom:10 }}>
+              <div style={{ display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:3 }}><span style={{ fontWeight:600 }}>{r.l}</span><span style={{ color:r.col,fontWeight:700 }}>{r.p}→{r.c2}</span></div>
+              <div style={{ display:"flex",gap:4 }}>
+                <div style={{ flex:1 }}><ABar value={r.p} max={Math.max(pD.length,1)} color={r.col+"88"} h={8} /></div>
+                <div style={{ flex:1 }}><ABar value={r.c2} max={Math.max(cD.length,1)} color={r.col} h={8} /></div>
+              </div>
+            </div>
+          ))}
+          <div style={{ display:"flex",gap:8,marginTop:8,fontSize:11 }}><span style={{ color:"#9ca3af" }}>■ Lalu</span><span style={{ color:"var(--primary)" }}>■ Ini</span></div>
+        </Card>
+        <Card delay={160}>
+          <div style={{ fontWeight:800,fontSize:14,marginBottom:14,color:"var(--dark)" }}>📈 Distribusi Hafalan Santri</div>
+          {Object.entries(mD).map(([l,v])=>(
+            <div key={l} style={{ marginBottom:10 }}>
+              <div style={{ display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:4 }}><span style={{ fontWeight:600 }}>{l}</span><span style={{ fontWeight:700 }}>{v}</span></div>
+              <ABar value={v} max={Math.max(...Object.values(mD))} color="var(--primary)" h={16} />
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <Card style={{ marginBottom:14 }} delay={200}>
+        <div style={{ fontWeight:800,fontSize:14,marginBottom:14,color:"var(--dark)" }}>🏫 Distribusi Per Kelas</div>
+        <div style={{ display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:10 }} className="grid-6col">
+          {clD.map(c=>(
+            <div key={c.class} style={{ textAlign:"center",padding:12,background:"#f9fafb",borderRadius:12,transition:"transform 0.2s" }}
+              onMouseEnter={e=>e.currentTarget.style.transform="scale(1.05)"} onMouseLeave={e=>e.currentTarget.style.transform=""}>
+              <div style={{ fontSize:11,color:"#6b7280",marginBottom:4 }}>Kelas {c.class}</div>
+              <div style={{ fontWeight:900,fontSize:20,color:"var(--primary)" }}>{c.count}</div>
+              <div style={{ fontSize:10,color:"#9ca3af",marginBottom:6 }}>santri</div>
+              <ABar value={c.lines} max={mCL} color="var(--secondary)" h={8} />
+              <div style={{ fontSize:10,color:"#6b7280",marginTop:4 }}>{c.lines.toLocaleString()}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card delay={240}>
+        <div style={{ fontWeight:800,fontSize:14,marginBottom:14,color:"var(--dark)" }}>🎖️ Status Capaian Target 30 Juz</div>
+        <div style={{ display:"flex",alignItems:"center",gap:24,flexWrap:"wrap" }}>
+          <Pie pct30={p30} partialPct={pp} />
+          <div>
+            {[{c:"#059669",l:"Khatam 30 Juz",v:`${ach} santri (${p30}%)`},{c:"#0ea5e9",l:"Dalam Proses (≥1 Juz)",v:`${sT.filter(s=>s.tJ>=1&&s.tJ<30).length} santri (${pp}%)`},{c:"#e5e7eb",l:"Belum Mulai",v:`${sT.filter(s=>s.tJ<1).length} santri`}].map(x=>(
+              <div key={x.l} style={{ display:"flex",alignItems:"center",gap:8,marginBottom:8 }}>
+                <div style={{ width:14,height:14,borderRadius:3,background:x.c,border:"1px solid #e5e7eb" }} />
+                <span style={{ fontSize:13,fontWeight:600 }}>{x.l}:</span>
+                <span style={{ fontSize:13,color:"#6b7280" }}>{x.v}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ============================================================
+// MENU 6 — SETTINGS
+// ============================================================
+function SettingsMenu({ pesantrenName, setPesantrenName, currentTheme, setCurrentTheme, logo, setLogo }) {
+  const [nameInput, setNameInput] = useState(pesantrenName);
+  const [saved, setSaved] = useState(false);
+  const save = () => { setPesantrenName(nameInput); setSaved(true); setTimeout(()=>setSaved(false),2000); };
+  const upload = e => { const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=ev=>setLogo(ev.target.result); r.readAsDataURL(f); };
+
+  return (
+    <div style={{ maxWidth:640 }}>
+      <Card style={{ marginBottom:16 }} delay={0}>
+        <div style={{ fontWeight:800,fontSize:16,marginBottom:16,color:"var(--dark)" }}>🏫 Identitas Pesantren</div>
+        <Input label="Nama Pesantren" value={nameInput} onChange={setNameInput} />
+        <div style={{ marginBottom:16 }}>
+          <label style={{ display:"block",fontSize:12,fontWeight:700,color:"#374151",marginBottom:8 }}>Logo Pesantren</label>
+          <div style={{ display:"flex",alignItems:"center",gap:12 }}>
+            {logo?<img src={logo} style={{ width:64,height:64,objectFit:"contain",borderRadius:10,border:"1.5px solid #e5e7eb" }} />:<div style={{ width:64,height:64,background:"linear-gradient(135deg, var(--primary), var(--secondary))",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28 }}>🕌</div>}
+            <label style={{ cursor:"pointer",padding:"9px 18px",background:"var(--primary)",color:"#fff",borderRadius:10,fontSize:13,fontWeight:700,transition:"filter 0.15s" }}
+              onMouseEnter={e=>e.currentTarget.style.filter="brightness(1.1)"} onMouseLeave={e=>e.currentTarget.style.filter=""}>
+              Upload Logo<input type="file" accept="image/*" style={{ display:"none" }} onChange={upload} />
+            </label>
+          </div>
+        </div>
+        <div style={{ display:"flex",alignItems:"center",gap:12 }}>
+          <Btn onClick={save}>Simpan Perubahan</Btn>
+          <span style={{ fontSize:13,color:"#059669",fontWeight:700,opacity:saved?1:0,transition:"opacity 0.3s" }}>✓ Tersimpan!</span>
+        </div>
+      </Card>
+
+      <Card delay={80}>
+        <div style={{ fontWeight:800,fontSize:16,marginBottom:16,color:"var(--dark)" }}>🎨 Tema Warna</div>
+        <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12 }}>
+          {THEME_PRESETS.map((t,i)=>(
+            <div key={t.name} onClick={()=>{ setCurrentTheme(i); applyTheme(t); }}
+              style={{ cursor:"pointer",borderRadius:14,overflow:"hidden",border:currentTheme===i?`3px solid ${t.primary}`:"3px solid transparent",transition:"all 0.2s",transform:currentTheme===i?"scale(1.04)":"scale(1)",boxShadow:currentTheme===i?`0 6px 20px ${t.primary}44`:"none" }}
+              onMouseEnter={e=>{ if(currentTheme!==i)e.currentTarget.style.transform="scale(1.02)"; }}
+              onMouseLeave={e=>{ if(currentTheme!==i)e.currentTarget.style.transform="scale(1)"; }}>
+              <div style={{ height:50,background:`linear-gradient(135deg, ${t.primary}, ${t.secondary})` }} />
+              <div style={{ padding:"10px 12px",background:"#fff" }}>
+                <div style={{ fontWeight:700,fontSize:13 }}>{t.name}</div>
+                <div style={{ display:"flex",gap:6,marginTop:6 }}>{[t.primary,t.secondary,t.accent,t.dark].map(c=><div key={c} style={{ width:16,height:16,borderRadius:99,background:c }} />)}</div>
+                {currentTheme===i&&<div style={{ marginTop:6,fontSize:11,color:t.primary,fontWeight:700 }}>✓ Aktif</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN APP — with responsive mobile nav
+// ============================================================
+function App() {
+  const [active, setActive] = useState(0);
+  const [students, setStudents] = useState(STUDENTS);
+  const [teachers, setTeachers] = useState(TEACHERS);
+  const [deposits, setDeposits] = useState(DEPOSITS);
+  const [pesantrenName, setPesantrenName] = useState("Pesantren Darul Ilmi");
+  const [logo, setLogo] = useState(null);
+  const [theme, setTheme] = useState(0);
+  const [sidebar, setSidebar] = useState(true);
+
+  const menus=[{l:"Santri",icon:"👥"},{l:"Ustadz",icon:"🎓"},{l:"Setoran",icon:"📝"},{l:"Laporan",icon:"📊"},{l:"Dashboard",icon:"🖥️"},{l:"Pengaturan",icon:"⚙️"}];
+  const titles=["Data Profil Santri","Data Ustadz/Ustadzah","Input Setoran Tahfidz","Laporan Kemajuan Bulanan","Dashboard Visualisasi","Pengaturan"];
+
+  return (
+    <div style={{ fontFamily:"'Segoe UI',system-ui,sans-serif",minHeight:"100vh",background:"var(--bg,#f0fdf4)",display:"flex" }}>
+      <style>{`
+        :root{--primary:#059669;--secondary:#0d9488;--accent:#f59e0b;--bg:#f0fdf4;--dark:#064e3b;}
+        *{box-sizing:border-box;}
+        select:focus,input:focus{border-color:var(--primary)!important;box-shadow:0 0 0 3px rgba(5,150,105,0.15);}
+        ::-webkit-scrollbar{width:6px;height:6px;}
+        ::-webkit-scrollbar-thumb{background:var(--primary);border-radius:3px;}
+        ::-webkit-scrollbar-track{background:#f1f1f1;}
+        @keyframes fadeSlideUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+        @keyframes slideLeft{from{opacity:0;transform:translateX(-10px);}to{opacity:1;transform:translateX(0);}}
+      `}</style>
+
+      {/* ── Desktop sidebar ─────────────────────────────── */}
+      <div className="desktop-sidebar" style={{ width:sidebar?240:68,background:`linear-gradient(180deg, var(--dark), var(--primary))`,color:"#fff",display:"flex",flexDirection:"column",transition:"width 0.25s cubic-bezier(0.4,0,0.2,1)",flexShrink:0,overflow:"hidden",position:"sticky",top:0,height:"100vh",zIndex:100 }}>
+        <div style={{ padding:"20px 16px",borderBottom:"1px solid rgba(255,255,255,0.15)",display:"flex",alignItems:"center",gap:12,flexShrink:0 }}>
+          <div style={{ width:36,height:36,flexShrink:0,borderRadius:10,background:"rgba(255,255,255,0.2)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,overflow:"hidden" }}>
+            {logo?<img src={logo} style={{ width:"100%",height:"100%",objectFit:"contain" }} />:"🕌"}
+          </div>
+          {sidebar&&<div style={{ overflow:"hidden",animation:"slideLeft 0.2s ease" }}><div style={{ fontWeight:900,fontSize:13,lineHeight:1.2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" }}>{pesantrenName}</div><div style={{ fontSize:10,opacity:0.7,marginTop:1 }}>Sistem Tahfidz</div></div>}
+        </div>
+        <nav style={{ flex:1,padding:"12px 8px",overflow:"auto" }}>
+          {menus.map((m,i)=>(
+            <button key={i} onClick={()=>setActive(i)} style={{ display:"flex",alignItems:"center",gap:12,width:"100%",padding:sidebar?"12px 14px":"12px",justifyContent:sidebar?"flex-start":"center",borderRadius:12,border:"none",cursor:"pointer",marginBottom:4,transition:"background 0.18s, transform 0.15s",background:active===i?"rgba(255,255,255,0.25)":"transparent",color:"#fff",fontFamily:"inherit",transform:active===i?"translateX(3px)":"translateX(0)" }}
+              onMouseEnter={e=>{ if(active!==i)e.currentTarget.style.background="rgba(255,255,255,0.12)"; }}
+              onMouseLeave={e=>{ if(active!==i)e.currentTarget.style.background="transparent"; }}>
+              <span style={{ fontSize:20,flexShrink:0 }}>{m.icon}</span>
+              {sidebar&&<span style={{ fontSize:13,fontWeight:active===i?700:500,whiteSpace:"nowrap" }}>{m.l}</span>}
+              {sidebar&&active===i&&<span style={{ marginLeft:"auto",width:6,height:6,borderRadius:99,background:"rgba(255,255,255,0.8)" }} />}
+            </button>
+          ))}
+        </nav>
+        <button onClick={()=>setSidebar(v=>!v)} style={{ margin:"12px 8px",padding:"10px",borderRadius:12,border:"none",background:"rgba(255,255,255,0.15)",color:"#fff",cursor:"pointer",fontSize:13,fontFamily:"inherit",fontWeight:600,transition:"background 0.15s" }}
+          onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,0.25)"} onMouseLeave={e=>e.currentTarget.style.background="rgba(255,255,255,0.15)"}>
+          {sidebar?"◀ Tutup":"▶"}
+        </button>
+      </div>
+
+      {/* ── Main content ────────────────────────────────── */}
+      <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
+
+        {/* Desktop topbar */}
+        <div className="desktop-topbar" style={{ padding:"16px 24px",background:"#fff",borderBottom:"1px solid #e5e7eb",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0,boxShadow:"0 1px 4px rgba(0,0,0,0.06)" }}>
+          <div key={active} style={{ animation:"slideLeft 0.22s ease" }}>
+            <div style={{ fontSize:20,fontWeight:900,color:"var(--dark)" }}>{titles[active]}</div>
+            <div style={{ fontSize:12,color:"#9ca3af",marginTop:1 }}>{pesantrenName} — Sistem Manajemen Tahfidz</div>
+          </div>
+          <div style={{ background:"var(--primary)",color:"#fff",padding:"6px 14px",borderRadius:20,fontSize:12,fontWeight:700 }}>
+            {new Date().toLocaleDateString("id-ID",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}
+          </div>
+        </div>
+
+        {/* Mobile topbar */}
+        <div className="mobile-topbar">
+          <div style={{ display:"flex",alignItems:"center",gap:10 }}>
+            <div className="logo-circle">
+              {logo?<img src={logo} style={{ width:"100%",height:"100%",objectFit:"contain" }} />:"🕌"}
+            </div>
+            <div>
+              <div className="brand">{pesantrenName}</div>
+              <div className="subtitle">Sistem Tahfidz</div>
+            </div>
+          </div>
+          <div style={{ background:"rgba(255,255,255,0.15)",padding:"4px 10px",borderRadius:16,fontSize:11,fontWeight:600 }}>
+            {new Date().toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})}
+          </div>
+        </div>
+
+        {/* Page content */}
+        <div key={active} className="page-content main-content" style={{ flex:1,overflow:"auto",padding:24,animation:"fadeSlideUp 0.3s ease" }}>
+          {active===0&&<StudentMenu students={students} setStudents={setStudents} teachers={teachers} />}
+          {active===1&&<TeacherMenu teachers={teachers} setTeachers={setTeachers} />}
+          {active===2&&<DepositMenu deposits={deposits} setDeposits={setDeposits} students={students} teachers={teachers} />}
+          {active===3&&<ReportMenu deposits={deposits} students={students} teachers={teachers} />}
+          {active===4&&<DashboardMenu deposits={deposits} students={students} teachers={teachers} />}
+          {active===5&&<SettingsMenu pesantrenName={pesantrenName} setPesantrenName={setPesantrenName} currentTheme={theme} setCurrentTheme={setTheme} logo={logo} setLogo={setLogo} />}
+        </div>
+      </div>
+
+      {/* ── Mobile bottom navigation bar ────────────────── */}
+      <nav className="bottom-nav">
+        <div className="bottom-nav-inner">
+          {menus.map((m,i)=>(
+            <button key={i} className={`bottom-nav-btn${active===i?" active":""}`} onClick={()=>setActive(i)}>
+              <span className="nav-icon">{m.icon}</span>
+              <span className="nav-label">{m.l}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
